@@ -1,5 +1,24 @@
 # ContaFlow · Alpha 0.2 — budget sottovoci, build intermedia
 
+## UI-2.1 — filtri dinamici, calendario e grafico — CONSEGNA PARZIALE
+
+Base remota UI-2 `32403c7`; sviluppo remoto `510b78d`, UI-1B `d894ebc`.
+Ramo `codex/ui-2-1`, codice verificato `bcd7daeea41549dbab1ba152dab6540fd2d6701d`.
+Solo prototipo UI-2 e memoria: nessuna modifica al backend o ai dati.
+Filtri rapidi con fallback dichiarato, default ultimi 3 mesi/Uscite, date italiane
+rigorose e calendario ttk con tastiera. Avanzati richiudibili, categorie per
+conto/valuta/tipo, banner colore/checkbox, tutte/nessuna; barre limitate, scala
+proporzionata e riepilogo compatto. Avvio BAT invariato. Budget vs Consuntivo già
+esistente in produzione, resta distinto e non migrato nel prototipo.
+
+QUICK UI-2: 9 PASS, 2 SKIP GUI. UI-1B: 8 PASS, classe GUI SKIP.
+FULL: 97 test, 83 PASS, 12 ERROR per display Tk assente, 2 SKIP.
+pip check PASS. Grafica/Windows/DPI/PyInstaller NON ESEGUITI. Nessun dato reale.
+Procedure e limiti nel README UI-2; documentazione dopo il codice non impatta
+le prove, associabili allo SHA sopra. Workflow storico solo test, non attivato
+su questo ramo. Nessuna PR: develop assente. Prossimo passo: collaudo Windows.
+
+
 ## UI-2 — sv-ttk e andamento categorie — CONSEGNA PARZIALE
 
 Branch `codex/ui-2`, base UI-1B `d894ebc` che include sviluppo `510b78d`.

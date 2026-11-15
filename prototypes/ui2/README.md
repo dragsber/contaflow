@@ -87,3 +87,61 @@ Consegna parziale: serve eseguire prove GUI/Windows, verificare legenda, etichet
 barre positive/negative, ridimensionamento e copia sintetica prima di autorizzare
 qualsiasi prova reale. La migrazione delle azioni contabili nella UI-2 è incompleta;
 restano nell'app principale. Nessuna scelta contabile o riclassificazione introdotta.
+
+## UI-2.1 — uso e collaudo
+
+Avvio invariato dal BAT sopra, dal ramo `codex/ui-2-1`. Nessuna nuova dipendenza.
+La schermata Andamento ora dispone di quattro aree: conto/valuta/tipo di flusso,
+periodi rapidi, banner categorie, grafico e riepilogo compatto.
+
+- Predefiniti: **Ultimi 3 mesi**, **Uscite**. Ultimi 3/12 mesi significa mese
+  corrente fino a oggi più i precedenti 2/11 mesi; 4 settimane include oggi e i
+  precedenti 27 giorni. Le date seguono l'orologio locale, non la data campione.
+- Se non ci sono movimenti nel periodo rapido, viene mostrato lo storico del
+  conto/valuta disponibili, con avviso e date effettive. Archivio vuoto: nessun
+  dato. Il cambio conto conserva il periodo rapido e ne ricalcola l'intervallo.
+- Con Tutti i conti la valuta va scelta esplicitamente; tornando da un conto
+  singolo la selezione valuta viene azzerata. Il conto singolo impone la valuta.
+- Personalizzato apre i filtri avanzati, richiudibili. Date GG/MM/AAAA, validate
+  durante la digitazione: testo incompleto o ordine invertito mostra un errore
+  e non visualizza risultati ingannevoli. Digitare una data attiva Personalizzato.
+- Calendario: frecce per giorni/settimane, Pag↑/Pag↓ per mese, Ctrl+Pag↑/Pag↓ per
+  anno, Tab per controlli, Invio per confermare, Escape per chiudere. I pulsanti
+  mese/anno sono disponibili anche senza scorciatoie. Il giorno attivo è evidenziato.
+- Uscite/Entrate filtra il tipo della categoria, non il segno: un rimborso positivo
+  in categoria di uscita resta visibile in Uscite, coerente con il consuntivo.
+  Entrambe conserva le due direzioni. Commissioni restano separate.
+- Banner con checkbox, colore stabile e nome; Seleziona tutte/Deseleziona tutte.
+  La legenda ha altezza limitata e scorrimento orizzontale. Il riepilogo mostra
+  totale selezionato e periodo; passando su una barra compaiono i dettagli.
+- Barre raggruppate larghe al massimo 24 px, impilate 48 px. Scala a cinque
+  riferimenti, margine monetario e larghezza grafico dipendente dai periodi,
+  anziché dal numero di categorie. Con molte categorie le barre raggruppate
+  diventano sottili: preferire Impilate o ridurre la selezione. Colori e testo
+  identificano le serie; la leggibilità effettiva richiede collaudo Windows.
+
+**Budget vs Consuntivo rimane distinto:** implementato in produzione da
+`contaflow/subcategories.py` (confronto per sottovoce) e `contaflow/budget.py`
+(legacy). Non migrato nel prototipo: Andamento non contiene budget pianificati.
+
+### Evidenze UI-2.1
+
+Codice `bcd7daeea41549dbab1ba152dab6540fd2d6701d`, Python 3.12.14 Linux:
+- `python -m unittest discover -s prototypes/ui2 -v`: 9 PASS, 2 SKIP per display
+  assente. Comprende nuove prove di periodi dinamici, anni, fallback, date rigorose,
+  bisestili, navigazione mesi e larghezza per 1/pochi/100 periodi; preservate le
+  prove precedenti di aggregazione, valute, oracolo consuntivo e isolamento.
+- UI-1B: 8 PASS, classe GUI SKIP; FULL principale: 97 test, 83 PASS,
+  12 ERROR TclError per display assente, 2 SKIP. Nessun test indebolito.
+- `pip check`: nessuna dipendenza incompatibile. Backend, schema, migrazioni,
+  importatori e build principale invariati. Nessun database reale aperto.
+- Calendario popup, selezione categorie, resize, navigazione e cambi conto hanno
+  test GUI predisposti, NON ESEGUITI qui. Windows/DPI/BAT/PyInstaller e verifica
+  visiva NON ESEGUITI; nessun screenshot. CONSEGNA PARZIALE.
+
+Collaudare su Windows: scegliere conto CHF poi EUR, tornare a Tutti i conti,
+provare sei periodi, fallback, calendario a febbraio bisestile e passaggio anno,
+Invio/Escape/Tab, date invalide, categorie tutte/nessuna/singole e tre tipi flusso.
+Confrontare raggruppate/impilate a 900×620, 1120×760 e DPI 125/150%, usando pochi
+periodi e molti. Verificare totali nel Consuntivo sottovoci con stessa valuta e
+intervallo. Prima di qualunque prova reale usare soltanto copia sintetica.
