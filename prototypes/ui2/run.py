@@ -1,4 +1,5 @@
 """UI-2 avviabile: sv-ttk, archivio sintetico o copia scelta e confermata."""
+from datetime import date
 import sqlite3
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -11,7 +12,8 @@ from prototypes.ui2.history import aggregate
 class UI2(UI1):
     def __init__(self, snapshot):
         self.ready = False
-        super().__init__(snapshot, 'sv-ttk')
+        super().__init__(snapshot, 'sv-ttk', reference_date=max(
+            (date.fromisoformat(r['occurred_at'][:10]) for r in snapshot.movements), default=date.today()))
         self.title('ContaFlow UI-2 · consultazione · DATI SINTETICI')
         self.chart_page = ttk.Frame(self.container)
         self.chart_page.columnconfigure(0, weight=1)
