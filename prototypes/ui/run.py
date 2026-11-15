@@ -70,12 +70,13 @@ def apply_theme(root, theme):
 
 
 class UI1(tk.Tk):
-    def __init__(self, snapshot, theme="nativo"):
+    def __init__(self, snapshot, theme="nativo", reference_date=None):
         super().__init__()
         self.title(f"ContaFlow · UI-1 · {theme} · SOLO DATI SINTETICI")
         self.geometry("1120x760")
         self.minsize(900, 620)
         self.snapshot = snapshot
+        self.reference_date = reference_date or max(date.fromisoformat(row["occurred_at"][:10]) for row in snapshot.movements)
         apply_theme(self, theme)
         self.active = None
         self.rows = {}
@@ -140,7 +141,7 @@ class UI1(tk.Tk):
     def _overview_widgets(self):
         page = self.overview
         page.columnconfigure(0, weight=1)
-        self._heading(page, "Panoramica", "Conti e movimenti • Importi sintetici")
+        self._heading(page, "Panoramica", f"Dati sintetici • Data di riferimento: {date_it(self.reference_date)}")
         toolbar = ttk.Frame(page, style="Content.TFrame")
         toolbar.grid(row=2, column=0, sticky="ew", pady=(0, 16))
         ttk.Label(toolbar, text="Conto", style="Subtitle.TLabel").pack(side="left", padx=(0, 8))
@@ -174,6 +175,9 @@ class UI1(tk.Tk):
         ttk.Label(card, text=f"{account['name']}  •  {account['currency']}", style="Body.TLabel").pack(anchor="w")
         ttk.Label(card, text=label, style="Muted.TLabel").pack(anchor="w", pady=(10, 3))
         ttk.Label(card, text=money(value, account["currency"]), style="Amount.TLabel").pack(anchor="w")
+        ttk.Label(card, text=f"Variazione netta: {money(summary['balance'], account['currency'])}", style="Muted.TLabel").pack(anchor="w")
+        if summary.get("bank_balance") is not None:
+            ttk.Label(card, text=f"Saldo calcolato: {money(summary['bank_balance'], account['currency'])}", style="Muted.TLabel").pack(anchor="w")
         ttk.Label(card, text=status, style="Muted.TLabel").pack(anchor="w", pady=(8, 0))
 
     def _register_widgets(self):
@@ -198,6 +202,13 @@ class UI1(tk.Tk):
         ttk.Label(self.filterrow, text="Stato", style="Subtitle.TLabel").pack(side="left")
         ttk.Combobox(self.filterrow, textvariable=self.status_var,
                      values=("Tutti gli stati", *STATES.keys()), state="readonly", width=18).pack(side="left", padx=(8, 0))
+        periodline = ttk.Frame(self.filterrow, style="Content.TFrame")
+        # Period selector is also available directly in the register.
+        # Keep it on a separate row so narrow windows retain access.
+        periodline.pack(side="bottom", fill="x")
+        ttk.Label(periodline, text="Periodo", style="Subtitle.TLabel").pack(side="left")
+        ttk.Combobox(periodline, textvariable=self.period_var, values=PERIODS,
+                     state="readonly", width=22).pack(side="left", padx=8)
         self.status_var.trace_add("write", lambda *_: self.refresh())
         self.filterrow.grid_remove()
         counter = ttk.Frame(page, style="Content.TFrame")
@@ -285,7 +296,7 @@ class UI1(tk.Tk):
         self.table.selection_remove(*self.table.selection())
 
     def selected_rows(self):
-        start, end = period_bounds(self.period_var.get(), today=date(2026, 11, 6))
+        start, end = period_bounds(self.period_var.get(), today=self.reference_date)
         return filter_rows(self.snapshot.movements, search=self.search_var.get(), account=self.account_var.get(),
                            status=self.status_var.get(), start=start, end=end)
 
@@ -355,11 +366,12 @@ class UI1(tk.Tk):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="ContaFlow UI-1, prototipo sintetico indipendente")
     parser.add_argument("--tema", choices=("nativo", "sv-ttk", "ttkbootstrap"), default="nativo")
+    parser.add_argument("--data-riferimento", type=date.fromisoformat, help="Data ISO dei filtri; default ultima data del campione")
     args = parser.parse_args(argv)
     snapshot = synthetic_snapshot()  # Mai FinanceService() senza un archivio sintetico.
     try:
-        app = UI1(snapshot, args.tema)
-    except (ImportError, RuntimeError) as exc:
+        app = UI1(snapshot, args.tema, args.data_riferimento)
+    except (ImportError, RuntimeError, tk.TclError) as exc:
         parser.error(str(exc))
     app.mainloop()
 

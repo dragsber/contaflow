@@ -63,7 +63,7 @@ def label_for_balance(summary, reconciliation):
     if summary.get("bank_balance") is None:
         return "Variazione netta dei movimenti", summary["balance"], "Non verificato"
     if reconciliation and reconciliation.get("status") == "confermata":
-        return (f"Saldo riconciliato al {date_it(reconciliation['as_of'])}", summary["bank_balance"], "Riconciliato")
+        return (f"Saldo riconciliato al {date_it(reconciliation['as_of'])}", Decimal(reconciliation["actual_minor"]).scaleb(-2), "Riconciliato")
     return "Saldo calcolato", summary["bank_balance"], "Da riconciliare"
 
 

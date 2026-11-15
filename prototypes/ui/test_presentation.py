@@ -45,8 +45,9 @@ class TestPresentation(unittest.TestCase):
         summary["bank_balance"] = Decimal("1393.10")
         self.assertEqual(label_for_balance(summary, None)[0], "Saldo calcolato")
         self.assertEqual(label_for_balance(summary, {"status": "da verificare"})[0], "Saldo calcolato")
-        label = label_for_balance(summary, {"status": "confermata", "as_of": "2026-11-05"})[0]
+        label = label_for_balance(summary, {"status": "confermata", "as_of": "2026-11-05", "actual_minor": 10000})[0]
         self.assertTrue(label.startswith("Saldo riconciliato"))
+        self.assertEqual(label_for_balance(summary, {"status": "confermata", "as_of": "2026-11-05", "actual_minor": 10000})[1], Decimal("100.00"))
 
     def test_period(self):
         self.assertEqual(period_bounds("Questo mese", date(2026, 11, 6)), ("2026-11-01", "2026-11-06"))
