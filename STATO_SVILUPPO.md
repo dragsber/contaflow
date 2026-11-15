@@ -1,5 +1,25 @@
 # ContaFlow · Alpha 0.2 — budget sottovoci, build intermedia
 
+## UI-2 — sv-ttk e andamento categorie — CONSEGNA PARZIALE
+
+Branch `codex/ui-2`, base UI-1B `d894ebc` che include sviluppo `510b78d`.
+Codice verificato `cad34e55056b7f71704147537c0d502a0bc1a0dc`.
+Versione incrementale separata in `prototypes/ui2/`, riusa layout UI-1B e letture
+Registro; nessuna modifica ai servizi o all'app principale. Tema sv-ttk scelto
+dall'utente nell'incarico UI-2. Grafico Canvas con valute separate, categorie
+attivabili, mesi/settimane ISO, date inclusive, barre raggruppate/impilate e
+valori esatti. Consultazione esplicita di copia read-only, senza migrazioni.
+Nessun dato reale usato. BAT e build dedicati predisposti, non collaudati Windows.
+
+Esiti: UI-2 5 PASS + 1 SKIP GUI; UI-1B 8 PASS + classe GUI SKIP;
+FULL 97 test, 83 PASS, 12 ERROR (display assente), 2 SKIP. pip check PASS.
+Comandi, semantica contabile, isolamento, limiti e avvio nel README UI-2.
+Prove grafiche/Windows/PyInstaller NON ESEGUITE. Azioni contabili della vecchia
+app conservate ma non migrate nella nuova UI. Nessuna CI verde dichiarata.
+Workflow storico solo test, non attivato da `codex/ui-2`; nessun deploy.
+PR non aperta: develop assente, nessuna base alternativa autorizzata.
+
+
 ## UI-1B — 15 novembre 2026 — CONSEGNA PARZIALE
 
 Base remota effettiva `510b78d`; codice `17dfefcfe1aaf66d45726296061e9f186de5ceed`.
