@@ -50,3 +50,66 @@ I sei test puri sono eseguibili senza display. Le prove del campione su SQLite e
 ## Perimetro
 
 I moduli in `prototypes/ui/` non sono importati dal pacchetto principale e non sono inclusi nel comando di build Windows dell'app. Il prototipo richiama i servizi esistenti solo per creare e leggere il campione temporaneo. Non include funzionalità di scrittura, import reali, migrazioni dell'utente o riclassificazioni. La decisione su UI-2 resta all'utente.
+
+## UI-1B — avvio semplificato e riferimento temporale
+
+Apri con doppio clic `prototypes\ui\avvia.bat` su Windows con Python 3.12
+(Tcl/Tk e launcher `py`). Il menu crea `.venv-ui1` se manca. Scegli 1 per il
+nativo; scegli 4 per installare le versioni fissate nel solo venv, poi 2 o 3.
+Chiudendo la finestra torni al menu. Se l'installazione è vietata, resta il tema
+nativo; consulta i comandi manuali sopra, senza modificare restrizioni o PATH.
+Il file BAT è stato ispezionato, ma non eseguito su Windows in questa sessione.
+
+La data di riferimento dei filtri è l'ultima data dei movimenti sintetici
+(05/11/2026), visibile in Panoramica. Non segue l'orologio del PC.
+Per provare un altro periodo in modo riproducibile:
+
+```cmd
+prototypes\ui\.venv-ui1\Scripts\python.exe -m prototypes.ui.run --tema nativo --data-riferimento 2026-12-01
+```
+
+L'avvio mostra tutti i movimenti. Il periodo è selezionabile anche nei filtri
+del Registro. Le schede distinguono variazione netta, saldo calcolato e importo
+riconciliato alla data; il valore riconciliato proviene dal saldo dichiarato
+salvato e non dal saldo corrente.
+
+### Test riproducibili UI-1B
+
+Dal terminale nella radice (su Windows):
+
+```cmd
+prototypes\ui\.venv-ui1\Scripts\python.exe -m unittest discover -s prototypes\ui -v
+set UI1_TEST_THEME=ttkbootstrap
+prototypes\ui\.venv-ui1\Scripts\python.exe -m unittest prototypes.ui.test_ui_smoke -v
+set UI1_TEST_THEME=sv-ttk
+prototypes\ui\.venv-ui1\Scripts\python.exe -m unittest prototypes.ui.test_ui_smoke -v
+set UI1_TEST_THEME=
+prototypes\ui\.venv-ui1\Scripts\python.exe -m unittest discover -s tests -v
+prototypes\ui\.venv-ui1\Scripts\python.exe -m pip check
+```
+
+Il test GUI controlla ricerca, reset, stato, selezione/dettaglio, filtri
+collassabili, navigazione e due geometrie; i messaggi segnaposto sono mockati
+per non bloccare il test. La leggibilità visiva richiede comunque il confronto
+manuale: stessa ricerca, conto e periodo per tutti i temi, 900×620 e 1120×760,
+DPI 125/150%. Il Registro ha scrollbar orizzontale: verificare l'accesso a tutte
+le sei colonne e al pannello dettagli. Salvare screenshot solo sintetici.
+
+### Confronto e proposta UI-2 (provvisoria)
+
+| Criterio | Nativo | ttkbootstrap | sv-ttk |
+|---|---|---|---|
+| Aspetto moderno | Clam con stili comuni; giudizio visivo pendente | Flatly con stili comuni; giudizio pendente | Light con stili comuni; giudizio pendente |
+| Leggibilità e densità | Stesse sei colonne, dettagli laterali; prova visiva pendente | Identico layout; prova pendente | Identico layout; prova pendente |
+| Navigazione | Panoramica → Registro; tre segnaposto | Stessi percorsi | Stessi percorsi |
+| Ridimensionamento | Test preparato, non eseguito senza display | Come nativo | Come nativo |
+| Compatibilità Tkinter | Import disponibile; GUI non verificata qui | Pacchetto installato; GUI non verificata | Pacchetto installato; GUI non verificata |
+| PyInstaller Windows | NON VERIFICATO | NON VERIFICATO | NON VERIFICATO |
+| Dipendenze | Nessuna esterna | ttkbootstrap 2.2.7 + Pillow 12.1.0 | sv-ttk 2.6.1 |
+| Manutenzione / UI-2 | Nessuna dipendenza extra, più stili propri | Nuova dipendenza e verifica bundle | Tema aggiuntivo, verifica bundle |
+
+Proposta: dopo confronto Windows e scelta dell'utente, portare gradualmente
+Panoramica e Registro nella GUI principale conservando servizi e semantica.
+Mantenere un layout unico riduce le differenze funzionali tra temi; costo e
+rischio UI-2 dipendono soprattutto dal raccordo con azioni e test esistenti.
+Nessun tema definitivo scelto; UI-2 non avviata.

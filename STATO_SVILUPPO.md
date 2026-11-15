@@ -1,5 +1,35 @@
 # ContaFlow · Alpha 0.2 — budget sottovoci, build intermedia
 
+## UI-1B — 15 novembre 2026 — CONSEGNA PARZIALE
+
+Base remota effettiva `510b78d`; codice `17dfefcfe1aaf66d45726296061e9f186de5ceed`.
+Ramo dedicato `codex/ui-1b`. Solo prototipo, test e documentazione.
+Corretti data fissa nascosta (ora riferimento esplicito dall'ultima data campione,
+con override CLI), saldo riconciliato distinto dal saldo corrente e accesso al
+periodo dal Registro. Aggiunto menu Windows con venv separato e ritorno ai temi.
+
+Prove su Linux Python 3.12.14, sul codice sopra:
+- `python -m unittest discover -s prototypes/ui -v`: 8 PASS, classe GUI saltata
+  per display assente. Fixture reale con servizi, importi Decimal, EUR/CHF,
+  saldi iniziali e riconciliazione, ricerca/filtri e SQLite read-only verificati.
+- `python -m unittest discover -s tests -v`: 97 test, 83 PASS, 12 ERROR
+  (tutti TclError per display assente), 2 SKIP. FULL non superato.
+- Smoke per `UI1_TEST_THEME=nativo`, `ttkbootstrap`, `sv-ttk`: tutti NON ESEGUITI
+  per display assente. Nessun PASS grafico, screenshot o prova dimensioni.
+- Installazione nel solo venv prototipo: ttkbootstrap 2.2.7, Pillow 12.1.0,
+  sv-ttk 2.6.1; `pip check`: nessun requisito incompatibile.
+- Isolamento statico: nessun riferimento a prototypes nei moduli principali o
+  nei file di build; nessun file funzionale principale modificato.
+- Windows 11, BAT, DPI, leggibilità, PyInstaller: NON ESEGUITI, host Linux senza
+  display/Xvfb. Test preparati non equivalgono a prove eseguite.
+
+Procedura e confronto UX provvisorio nel README del prototipo. Scelta tema e
+UI-2 rimessi all'utente. Playbook ancora da creare, non applicati. Scouting del
+6 novembre entro 30 giorni; nessuna nuova libreria proposta. Workflow letto:
+solo test su branch storico, guard incluso, nessun deploy; non si attiva su
+`codex/ui-1b`. Nessuna PR: develop assente. Prossima sessione aggiornata.
+
+
 ## UI-1 — prototipo grafico autonomo (6 novembre 2026)
 
 **Stato:** codice del prototipo pubblicato in `prototypes/ui/`; **non integrato** nella GUI di produzione. Vedi [roadmap e risultati](docs/DECISIONI_E_ROADMAP_GUI.md) e [istruzioni di avvio](prototypes/ui/README.md).
