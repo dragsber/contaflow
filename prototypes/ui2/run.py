@@ -81,6 +81,8 @@ class UI2(UI1):
         scroll = ttk.Scrollbar(self.chart_page, orient='horizontal', command=self.canvas.xview)
         scroll.grid(row=5, column=0, sticky='ew')
         self.canvas.configure(xscrollcommand=scroll.set)
+        self.hover = ttk.Label(self.chart_page, text='Passa su una colonna per categoria, periodo e importo.')
+        self.hover.grid(row=6, column=0, sticky='w')
         self.canvas.bind('<Configure>', lambda e: self.draw())
         self._legend()
         for var in (self.account_var, self.currency, self.granularity, self.mode, self.direction):
@@ -243,7 +245,8 @@ class UI2(UI1):
         except ValueError as error:
             self.info.configure(text=str(error))
             return
-        totals = ' · '.join(f'{name}: {money(sum(values.values()), currency)}' for name, values in series.items())
+        totals = (f'{len(series)} categorie · Totale selezionato: {money(sum(sum(v.values()) for v in series.values()), currency)}'
+                  if series else 'Nessuna serie / nessun dato')
         self.info.configure(text=f'Andamento economico · {self.period_note}{self.start.get() or "inizio storico"} — {self.end.get() or "fine storico"} · {currency} · Importi firmati, come Consuntivo sottovoci. Commissioni separate: {money(fees, currency)}\n{totals or "Nessuna serie / nessun dato"}')
         width, height = max(self.canvas.winfo_width(), 600), max(self.canvas.winfo_height(), 200)
         width = plot_width(width, len(labels))
@@ -284,7 +287,7 @@ class UI2(UI1):
                     right = left+bar_width
                 item = self.canvas.create_rectangle(left, zero-base*scale, right, zero-(base+value)*scale,
                     fill=self.colors[name], outline='white')
-                self.canvas.tag_bind(item, '<Enter>', lambda e, n=name, l=label, v=values[label]: self.info.configure(text=f'{n} · {l} · {money(v, currency)}'))
+                self.canvas.tag_bind(item, '<Enter>', lambda e, n=name, l=label, v=values[label]: self.hover.configure(text=f'{n} · {l} · {money(v, currency)}'))
 
 
 def main():
