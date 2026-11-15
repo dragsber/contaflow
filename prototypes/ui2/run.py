@@ -7,6 +7,8 @@ from prototypes.ui.run import UI1
 from prototypes.ui.presentation import money
 from prototypes.ui2.data import synthetic, load
 from prototypes.ui2.history import aggregate
+from prototypes.ui2.periods import PRESETS, bounds, parse_day, plot_width
+from prototypes.ui2.calendar_popup import CalendarPopup
 
 
 class UI2(UI1):
@@ -14,7 +16,7 @@ class UI2(UI1):
         self.ready = False
         super().__init__(snapshot, 'sv-ttk', reference_date=max(
             (date.fromisoformat(r['occurred_at'][:10]) for r in snapshot.movements), default=date.today()))
-        self.title('ContaFlow UI-2 · consultazione · DATI SINTETICI')
+        self.title('ContaFlow UI-2.1 · consultazione · DATI SINTETICI')
         self.chart_page = ttk.Frame(self.container)
         self.chart_page.columnconfigure(0, weight=1)
         self.chart_page.rowconfigure(4, weight=1)
@@ -23,33 +25,55 @@ class UI2(UI1):
         self.start = tk.StringVar()
         self.end = tk.StringVar()
         self.mode = tk.StringVar(value='Raggruppate')
+        self.direction = tk.StringVar(value='Uscite')
+        self.preset = 'Ultimi 3 mesi'
+        self.period_note = ''
+        self.category_context = None
+        self.last_account = 'Tutti i conti'
+        self.updating = False
+        self.colors = {}
         self.series_vars = {}
         controls = ttk.Frame(self.chart_page)
         controls.grid(row=0, column=0, sticky='ew')
-        for index, (label, var, values) in enumerate((
+        for label, var, values in (
             ('Conto', self.account_var, self.account_names),
             ('Valuta', self.currency, ('', 'EUR', 'CHF')),
-            ('Periodo', self.granularity, ('Mesi', 'Settimane ISO')),
-            ('Colonne', self.mode, ('Raggruppate', 'Impilate')),
-        )):
-            ttk.Label(controls, text=label).grid(row=0, column=index)
-            ttk.Combobox(controls, textvariable=var, values=values, state='readonly', width=18).grid(row=1, column=index)
-        dates = ttk.Frame(self.chart_page)
-        dates.grid(row=1, column=0, sticky='ew')
-        for label, var in (('Dal (AAAA-MM-GG)', self.start), ('Al', self.end)):
-            ttk.Label(dates, text=label).pack(side='left')
-            ttk.Entry(dates, textvariable=var, width=12).pack(side='left')
-        ttk.Button(dates, text='Tutto lo storico', command=self.all_history).pack(side='left')
-        ttk.Button(dates, text='Consulta copia…', command=self.open_copy).pack(side='left')
+            ('Mostra', self.direction, ('Uscite', 'Entrate', 'Entrambe')),
+        ):
+            ttk.Label(controls, text=label).pack(side='left', padx=4)
+            ttk.Combobox(controls, textvariable=var, values=values, state='readonly', width=17).pack(side='left')
+        period_area = ttk.Frame(self.chart_page)
+        period_area.grid(row=1, column=0, sticky='ew')
+        quick = ttk.Frame(period_area)
+        quick.pack(fill='x', pady=6)
+        self.preset_buttons = {}
+        for index, label in enumerate(PRESETS):
+            button = ttk.Button(quick, text=label, command=lambda l=label: self.choose_period(l))
+            button.grid(row=index//3, column=index%3, sticky='ew', padx=2, pady=2)
+            quick.columnconfigure(index%3, weight=1)
+            self.preset_buttons[label] = button
+        ttk.Button(period_area, text='Filtri avanzati / date', command=self.toggle_advanced).pack(anchor='w')
+        self.advanced = ttk.Frame(period_area)
+        for index, (label, var) in enumerate((('Dal', self.start), ('Al', self.end))):
+            ttk.Label(self.advanced, text=label).grid(row=0, column=index*3)
+            ttk.Entry(self.advanced, textvariable=var, width=12).grid(row=0, column=index*3+1)
+            ttk.Button(self.advanced, text='Calendario', command=lambda v=var: self.calendar(v)).grid(row=0, column=index*3+2)
+        for index, (var, values) in enumerate(((self.granularity, ('Mesi', 'Settimane ISO')), (self.mode, ('Raggruppate', 'Impilate')))):
+            ttk.Combobox(self.advanced, textvariable=var, values=values, state='readonly', width=18).grid(row=1, column=index*3, columnspan=3, pady=5)
+        ttk.Button(self.advanced, text='Consulta copia…', command=self.open_copy).grid(row=2, column=0, columnspan=3)
         legend_shell = ttk.Frame(self.chart_page)
         legend_shell.grid(row=2, column=0, sticky='ew')
-        self.legend_canvas = tk.Canvas(legend_shell, height=65)
+        self.legend_canvas = tk.Canvas(legend_shell, height=42)
         self.legend_canvas.pack(fill='x')
         self.legend = ttk.Frame(self.legend_canvas)
         self.legend_canvas.create_window(0, 0, anchor='nw', window=self.legend)
         bar = ttk.Scrollbar(legend_shell, orient='horizontal', command=self.legend_canvas.xview)
         bar.pack(fill='x')
         self.legend_canvas.configure(xscrollcommand=bar.set)
+        legend_actions = ttk.Frame(legend_shell)
+        legend_actions.pack(fill='x')
+        ttk.Button(legend_actions, text='Seleziona tutte', command=lambda: self.select_categories(True)).pack(side='left')
+        ttk.Button(legend_actions, text='Deseleziona tutte', command=lambda: self.select_categories(False)).pack(side='left')
         self.info = ttk.Label(self.chart_page, wraplength=650)
         self.info.grid(row=3, column=0, sticky='ew')
         self.canvas = tk.Canvas(self.chart_page, background='white')
@@ -59,19 +83,88 @@ class UI2(UI1):
         self.canvas.configure(xscrollcommand=scroll.set)
         self.canvas.bind('<Configure>', lambda e: self.draw())
         self._legend()
-        for var in (self.account_var, self.currency, self.granularity, self.start, self.end, self.mode):
+        for var in (self.account_var, self.currency, self.granularity, self.mode, self.direction):
             var.trace_add('write', lambda *_: self.draw())
+        for var in (self.start, self.end):
+            var.trace_add('write', self.date_edited)
         self.ready = True
+        self.choose_period('Ultimi 3 mesi')
+
+    def date_edited(self, *_):
+        if self.updating or not self.ready:
+            return
+        self.preset = 'Personalizzato'
+        self.period_note = ''
+        self.highlight_period()
+        self.draw()
+
+    def toggle_advanced(self):
+        if self.advanced.winfo_manager():
+            self.advanced.pack_forget()
+        else:
+            self.advanced.pack(fill='x', pady=6)
+
+    def calendar(self, var):
+        try:
+            selected = parse_day(var.get())
+        except ValueError:
+            selected = date.today()
+        def selected_day(day):
+            self.preset = 'Personalizzato'
+            var.set(day.strftime('%d/%m/%Y'))
+            self.highlight_period()
+        CalendarPopup(self, selected, selected_day)
+
+    def highlight_period(self):
+        for label, button in self.preset_buttons.items():
+            button.state(['pressed'] if label == self.preset else ['!pressed'])
+
+    def choose_period(self, label):
+        self.preset = label
+        self.highlight_period()
+        if label == 'Personalizzato':
+            if not self.advanced.winfo_manager():
+                self.advanced.pack(fill='x', pady=6)
+            return
+        account = self.account_var.get()
+        days = [date.fromisoformat(r['occurred_at'][:10]) for r in self.snapshot.movements
+                if (account == 'Tutti i conti' or r['account'] == account)
+                and (not self.currency.get() or r['currency'] == self.currency.get())]
+        first, last, fallback = bounds(label, date.today(), days)
+        self.period_note = 'Nessun movimento nel periodo rapido: mostrato storico disponibile. ' if fallback else ''
+        self.updating = True
+        self.start.set(first.strftime('%d/%m/%Y') if first else '')
+        self.end.set(last.strftime('%d/%m/%Y') if last else '')
+        self.updating = False
+        self.draw()
+
+    def select_categories(self, value):
+        for var in self.series_vars.values():
+            var.set(value)
         self.draw()
 
     def _legend(self):
+        previous = {c: v.get() for c, v in self.series_vars.items()}
         for child in self.legend.winfo_children():
             child.destroy()
         self.series_vars = {}
-        for category in sorted({r['category'] for r in self.snapshot.movements if r['category']}):
-            var = tk.BooleanVar(value=True)
+        account = self.account_var.get()
+        currency = self.currency.get()
+        allowed = {'uscita'} if self.direction.get() == 'Uscite' else {'entrata'} if self.direction.get() == 'Entrate' else {'uscita', 'entrata'}
+        names = sorted({r['category'] for r in self.snapshot.movements if r['category']
+                        and r.get('category_type') in allowed and r['currency'] == currency
+                        and (account == 'Tutti i conti' or r['account'] == account)})
+        import colorsys
+        for category in names:
+            if category not in self.colors:
+                rgb = colorsys.hsv_to_rgb((len(self.colors)*0.61803398875)%1, .65, .65)
+                self.colors[category] = '#'+''.join(f'{int(v*255):02x}' for v in rgb)
+            var = tk.BooleanVar(value=previous.get(category, True))
             self.series_vars[category] = var
-            ttk.Checkbutton(self.legend, text=category, variable=var, command=self.draw).pack(side='left')
+            banner = ttk.Frame(self.legend, padding=4)
+            banner.pack(side='left')
+            tk.Label(banner, background=self.colors[category], width=2).pack(side='left')
+            ttk.Checkbutton(banner, text=category, variable=var, command=self.draw).pack(side='left')
         self.legend.update_idletasks()
         self.legend_canvas.configure(scrollregion=self.legend_canvas.bbox('all'))
 
@@ -93,8 +186,7 @@ class UI2(UI1):
             self.draw()
 
     def all_history(self):
-        self.start.set('')
-        self.end.set('')
+        self.choose_period('Tutto lo storico')
 
     def open_copy(self):
         path = filedialog.askopenfilename(parent=self, title='Scegli una COPIA del database')
@@ -122,53 +214,76 @@ class UI2(UI1):
         self.refresh()
 
     def draw(self):
-        if not self.ready:
+        if not self.ready or self.updating:
             return
         self.canvas.delete('all')
         account = None if self.account_var.get() == 'Tutti i conti' else self.account_var.get()
+        if self.last_account != self.account_var.get():
+            self.last_account = self.account_var.get()
+            if account is None:
+                self.currency.set('')
+                return
         currency = next((a['currency'] for a in self.snapshot.accounts if a['name'] == account), self.currency.get())
         if account and self.currency.get() != currency:
             self.currency.set(currency)
             return
+        context = (account, currency, self.direction.get())
+        if context != self.category_context:
+            self.category_context = context
+            self._legend()
+            if self.preset != 'Personalizzato':
+                self.choose_period(self.preset)
+                return
         try:
+            start = parse_day(self.start.get()).isoformat() if self.start.get() else ''
+            end = parse_day(self.end.get()).isoformat() if self.end.get() else ''
             labels, series, fees = aggregate(self.snapshot.movements, currency=currency, account=account,
-                start=self.start.get(), end=self.end.get(), weekly=self.granularity.get() == 'Settimane ISO',
+                start=start, end=end, weekly=self.granularity.get() == 'Settimane ISO',
                 categories={c for c, v in self.series_vars.items() if v.get()})
         except ValueError as error:
             self.info.configure(text=str(error))
             return
         totals = ' · '.join(f'{name}: {money(sum(values.values()), currency)}' for name, values in series.items())
-        self.info.configure(text=f'{currency} · Importi firmati, come Consuntivo sottovoci. Commissioni separate: {money(fees, currency)}\n{totals or "Nessuna serie / nessun dato"}')
+        self.info.configure(text=f'Andamento economico · {self.period_note}{self.start.get() or "inizio storico"} — {self.end.get() or "fine storico"} · {currency} · Importi firmati, come Consuntivo sottovoci. Commissioni separate: {money(fees, currency)}\n{totals or "Nessuna serie / nessun dato"}')
         width, height = max(self.canvas.winfo_width(), 600), max(self.canvas.winfo_height(), 200)
-        width = max(width, 110 + len(labels) * max(90, len(series) * 16))
+        width = plot_width(width, len(labels))
         self.canvas.configure(scrollregion=(0, 0, width, height))
         if not labels or not series:
             return
-        positive = max([sum(max(v[label], 0) for v in series.values()) for label in labels] + [1])
-        negative = min([sum(min(v[label], 0) for v in series.values()) for label in labels] + [0])
+        if self.mode.get() == 'Impilate':
+            positive = max(sum(max(v[label], 0) for v in series.values()) for label in labels)
+            negative = min(sum(min(v[label], 0) for v in series.values()) for label in labels)
+        else:
+            positive = max([v for values in series.values() for v in values.values()] + [0])
+            negative = min([v for values in series.values() for v in values.values()] + [0])
+        if positive == negative:
+            positive = 1
         scale = (height - 65) / float(positive - negative)
         zero = 20 + float(positive) * scale
-        self.canvas.create_line(90, zero, width, zero, fill='#555555')
-        for value in (positive, 0, negative):
-            self.canvas.create_text(85, 20 + float(positive-value)*scale, text=money(value, currency), anchor='e')
-        colors = ('#245ade', '#a73b15', '#22734b', '#79389c', '#876100', '#007b85')
-        step = (width - 100) / len(labels)
+        margin = max(110, len(money(max(abs(positive), abs(negative)), currency))*8+15)
+        self.canvas.create_line(margin, zero, width, zero, fill='#555555')
+        for tick in range(5):
+            value = negative + (positive-negative)*tick/4
+            self.canvas.create_text(margin-10, 20 + float(positive-value)*scale, text=money(value, currency), anchor='e')
+        step = (width - margin - 20) / len(labels)
         for i, label in enumerate(labels):
             pos = neg = 0
-            self.canvas.create_text(100 + (i+.5)*step, height-20, text=label)
+            self.canvas.create_text(margin + (i+.5)*step, height-20, text=label)
             for j, (name, values) in enumerate(series.items()):
                 value = float(values[label])
                 if self.mode.get() == 'Impilate':
                     base = pos if value >= 0 else neg
                     if value >= 0: pos += value
                     else: neg += value
-                    left, right = 100+i*step+10, 100+(i+1)*step-10
+                    center = margin+(i+.5)*step
+                    left, right = center-min(24, step*.35), center+min(24, step*.35)
                 else:
                     base = 0
-                    left = 100+i*step+10+j*(step-20)/len(series)
-                    right = left+(step-20)/len(series)
+                    bar_width = min(24, max(1, (step-12)/len(series)))
+                    left = margin+(i+.5)*step-len(series)*bar_width/2+j*bar_width
+                    right = left+bar_width
                 item = self.canvas.create_rectangle(left, zero-base*scale, right, zero-(base+value)*scale,
-                    fill=colors[j % len(colors)], outline='white')
+                    fill=self.colors[name], outline='white')
                 self.canvas.tag_bind(item, '<Enter>', lambda e, n=name, l=label, v=values[label]: self.info.configure(text=f'{n} · {l} · {money(v, currency)}'))
 
 
