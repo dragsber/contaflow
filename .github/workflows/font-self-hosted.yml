@@ -1,0 +1,22 @@
+name: Font self-hosted
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  font-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nessun font caricato da servizi di terzi
+        run: |
+          PATTERN='fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|p\.typekit\.net|fonts\.bunny\.net|kit\.fontawesome\.com|use\.fontawesome\.com|api\.fontshare\.com|fonts\.cdnfonts\.com|next/font/google'
+          if git grep -nIE "$PATTERN" -- . ':!*.md' ':!.github/workflows/font-self-hosted.yml'; then
+            echo "FAIL: trovati riferimenti a font esterni. Usare @fontsource o file WOFF2 nel repository."
+            exit 1
+          fi
+          echo "PASS: nessun font caricato da servizi di terzi"
